@@ -1,0 +1,12 @@
+# Cobertura da camada de dados (bun run test:coverage). Bun mede linhas e funções.
+[test]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = [
+  "src/cache/**",
+  "src/generated/**",
+  "src/utils/**",
+  "src/config.ts",
+  "src/errors.ts",
+  "tests/**",
+]
+coverageThreshold = { lines = 1.0, functions = 1.0 }
