@@ -7,7 +7,7 @@ import {
 import { checkRateLimit, RATE_LIMIT_PER_MINUTE } from './cache/rate-limit.js';
 import { getRedis } from './cache/redis.js';
 import { mapPrismaError } from './db/error-map.js';
-import { getPrisma } from './db/prisma.js';
+import { emailSequenceRepository } from './db/repositories.js';
 import { Messages } from './errors.js';
 import { EmailSendInputSchema, type EmailSendInput } from './schema.js';
 import type { EmailSendResult, EmailSendSuccess } from './types.js';
@@ -23,7 +23,7 @@ export async function send(input: EmailSendInput): Promise<EmailSendResult> {
   const { projectId, to, subject, message } = parsed.data;
   const ctx = { projectId, to, subject };
 
-  const prisma = getPrisma();
+  const emailSequence = emailSequenceRepository();
 
   let redis;
   try {
@@ -81,18 +81,7 @@ export async function send(input: EmailSendInput): Promise<EmailSendResult> {
 
   let row;
   try {
-    const inserted = await prisma.$queryRaw<
-      Array<{ EmailCodi: bigint; EmailDataCada: Date }>
-    >`
-      INSERT INTO dinfo..EmailSequence (ProjCodi, EmailPara, EmailAssunto, EmailMsg, EmailDataCada, EmailDataEnviar, StatCodi, EmailHtml, EmailTentativas, EmailPrioridade, EmailTipoEnvi)
-      OUTPUT INSERTED.EmailCodi, INSERTED.EmailDataCada
-      VALUES (${projectId}, ${to}, ${subject}, ${message}, GETDATE(), GETDATE(), 1, 1, 0, -1, 1)
-    `;
-    const head = inserted[0];
-    if (!head) {
-      throw new Error('insert returned no rows');
-    }
-    row = { id: head.EmailCodi, createdAt: head.EmailDataCada };
+    row = await emailSequence.enqueue({ projectId, to, subject, message });
   } catch (err) {
     getLogger().error('send: prisma create failed', {
       ...ctx,
