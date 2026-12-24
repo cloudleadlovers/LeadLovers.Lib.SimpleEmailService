@@ -32,6 +32,7 @@
     "typecheck": "tsc --noEmit",
     "build": "prisma generate && rm -rf dist && tsc -p tsconfig.build.json && cp -R src/generated dist/generated",
     "test": "bun test tests/unit",
+    "test:coverage": "bun --config=bunfig.coverage.toml test tests/unit/db --coverage",
     "test:int": "bun test tests/integration",
     "prepublishOnly": "bun run build && bun test tests/unit"
   },
