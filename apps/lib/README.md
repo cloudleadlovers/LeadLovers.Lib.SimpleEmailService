@@ -45,7 +45,7 @@ The package ships with a pre-generated Prisma Client tailored to the internal sc
 | -------------- | -------- | ---------------------------------------------------------------------- |
 | `DATABASE_URL` | yes      | Connection string issued by LeadLovers ops.                            |
 | `REDIS_URL`    | yes      | Redis URL used for idempotency cache and per-project rate-limit state. |
-| `DATA_PROVIDER`| no       | `sqlserver` (default). `postgres` is not implemented yet; read at import. |
+| `DATA_PROVIDER`| no       | `sqlserver` (default). `postgres` (not implemented yet) or any other value fails at import. |
 
 A missing or invalid value throws `EmailConfigError` on the first call to `email.send`.
 
