@@ -30,7 +30,8 @@ pool:
 variables:
   # Adjust the variable-group name to whatever exists in this Azure DevOps
   # project; it must provide DATABASE_URL, REDIS_URL, and GATEWAY_API_KEY
-  # (all secret).
+  # (all secret). To run on Postgres, add DATA_PROVIDER=postgres (NOT secret)
+  # and POSTGRES_URL (secret).
   - group: leadlovers-ses-production
   - name: imageName
     value: cloudlovers/leadlovers-email-gateway
@@ -84,6 +85,10 @@ stages:
                 - script: |
                     set -euo pipefail
 
+                    # DATA_PROVIDER is not mapped in `env:` on purpose: the agent exports
+                    # it by itself when it exists, while a mapping to a missing variable
+                    # yields a literal value that would break the boot.
+
                     # Ensure the shared internal network exists. docker-compose.yml
                     # marks it `external: true`, so compose expects us to have
                     # created it out-of-band. Idempotent: errors if already present
@@ -101,6 +106,8 @@ stages:
                     PORT_OUTER=$(portOuter)
                     NETWORK_NAME=$(networkName)
                     DATABASE_URL=$DATABASE_URL
+                    DATA_PROVIDER=${DATA_PROVIDER:-}
+                    POSTGRES_URL='$POSTGRES_URL'
                     REDIS_URL=$REDIS_URL
                     GATEWAY_API_KEY=$GATEWAY_API_KEY
                     EOF
@@ -109,5 +116,6 @@ stages:
                   displayName: stage compose, write .env, compose up
                   env:
                     DATABASE_URL: $(DATABASE_URL)
+                    POSTGRES_URL: $(POSTGRES_URL)
                     REDIS_URL: $(REDIS_URL)
                     GATEWAY_API_KEY: $(GATEWAY_API_KEY)
