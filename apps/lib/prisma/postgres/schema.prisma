@@ -1,0 +1,32 @@
+// Lado Postgres de prisma/schema.prisma, usado com DATA_PROVIDER=postgres.
+// Modelos e campos têm os mesmos nomes nos dois arquivos: mudou um, mude o outro. Aqui só muda o mapeamento.
+// As migrations do Prisma não rodam neste banco: a estrutura é de outro projeto.
+// Datas ficam com @default(now()): o Prisma grava em UTC, como no SQL Server; o padrão da coluna usa a hora de Brasília.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../src/generated/prisma-postgres"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["dinfo"]
+}
+
+model Emails {
+  id        BigInt   @id @default(autoincrement()) @map("EmailCodi") @db.BigInt
+  projectId Int      @map("ProjCodi") @db.Integer
+  statusId  Int      @default(1) @map("StatCodi") @db.Integer
+  createdAt DateTime @default(now()) @map("EmailDataCada") @db.Timestamp(3)
+  sendAt    DateTime @default(now()) @map("EmailDataEnviar") @db.Timestamp(3)
+  to        String   @map("EmailPara") @db.VarChar(510)
+  subject   String   @map("EmailAssunto") @db.VarChar(510)
+  body      String   @map("EmailMsg") @db.Text
+  isHtml    Boolean  @default(true) @map("EmailHtml") @db.Boolean
+  attempts  Int      @default(0) @map("EmailTentativas") @db.Integer
+  priority  Int      @default(-1) @map("EmailPrioridade") @db.Integer
+  sendType  Int      @default(1) @map("EmailTipoEnvi") @db.Integer
+
+  @@map("EmailSequence")
+  @@schema("dinfo")
+}

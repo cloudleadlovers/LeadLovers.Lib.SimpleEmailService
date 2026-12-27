@@ -30,7 +30,9 @@ The response body is always the JSON-serialized `EmailSendResult`. `id` is rende
 
 | Var                          | Required                | Notes                                                                 |
 | ---------------------------- | ----------------------- | --------------------------------------------------------------------- |
-| `DATABASE_URL`               | yes                     | Passed straight to the lib.                                           |
+| `DATABASE_URL`               | yes, on SQL Server      | Passed straight to the lib.                                           |
+| `DATA_PROVIDER`              | no (default `sqlserver`) | `postgres` switches the lib to Postgres. Any other value stops the boot. |
+| `POSTGRES_URL`               | yes, with `DATA_PROVIDER=postgres` | Passed straight to the lib. Missing or invalid, the gateway does not start. |
 | `REDIS_URL`                  | yes                     | Passed straight to the lib.                                           |
 | `PORT`                       | no (default `8787`)     | Port the gateway listens on.                                          |
 | `GATEWAY_API_KEY`            | no                      | If set, every request to `/v1/emails/send` must include `x-internal-key: <value>`. If unset, no app-level auth (trust boundary moves to the network layer / firewall). |

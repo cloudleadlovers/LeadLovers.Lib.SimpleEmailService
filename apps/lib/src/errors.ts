@@ -32,6 +32,8 @@ export const Messages = {
   config: {
     dbMissing: (): string => 'missing required env var DATABASE_URL',
     dbInvalid: (reason: string): string => `invalid DATABASE_URL: ${reason}`,
+    postgresMissing: (): string => 'missing required env var POSTGRES_URL (DATA_PROVIDER=postgres)',
+    postgresInvalid: (): string => 'invalid POSTGRES_URL: not a postgres:// URL',
     redisMissing: (): string => 'missing required env var REDIS_URL',
     redisInvalid: (reason: string): string => `invalid REDIS_URL: ${reason}`,
   },

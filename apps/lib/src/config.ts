@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dataProvider, type DataProvider } from './db/dataProvider.js';
 import { EmailConfigError, Messages } from './errors.js';
 
 const ConfigSchema = z.object({
@@ -12,6 +13,11 @@ const ConfigSchema = z.object({
   ),
 });
 
+// Com postgres a conexão é a POSTGRES_URL, conferida na importação da lib.
+const PostgresConfigSchema = ConfigSchema.extend({
+  DATABASE_URL: z.string().default(''),
+});
+
 export interface Config {
   DATABASE_URL: string;
   REDIS_URL: string;
@@ -19,9 +25,10 @@ export interface Config {
 
 let cached: Config | undefined;
 
-export function loadConfig(): Config {
+export function loadConfig(provider: DataProvider = dataProvider): Config {
   if (cached) return cached;
-  const result = ConfigSchema.safeParse(process.env);
+  const schema = provider === 'postgres' ? PostgresConfigSchema : ConfigSchema;
+  const result = schema.safeParse(process.env);
   if (!result.success) {
     const first = result.error.issues[0];
     throw new EmailConfigError(first?.message ?? 'invalid configuration');

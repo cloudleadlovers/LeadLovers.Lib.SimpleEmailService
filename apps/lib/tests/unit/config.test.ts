@@ -50,6 +50,19 @@ describe('loadConfig', () => {
     expect(() => loadConfig()).toThrow('missing required env var REDIS_URL');
   });
 
+  test.each([undefined, '', 'sqlserver://x'])('postgres does not require DATABASE_URL (%p)', (value) => {
+    if (value !== undefined) process.env.DATABASE_URL = value;
+    process.env.REDIS_URL = 'redis://localhost:6379';
+    expect(loadConfig('postgres')).toEqual({
+      DATABASE_URL: value ?? '',
+      REDIS_URL: 'redis://localhost:6379',
+    });
+  });
+
+  test('postgres still requires REDIS_URL', () => {
+    expect(() => loadConfig('postgres')).toThrow('missing required env var REDIS_URL');
+  });
+
   test('memoizes the result', () => {
     process.env.DATABASE_URL = 'a';
     process.env.REDIS_URL = 'b';
