@@ -186,6 +186,22 @@ describePostgres('EmailSequence no Postgres', () => {
     expect(await count()).toBe(1);
   }, 40_000);
 
+  test('trava de 20 s: quem espera conexão livre grava quando a trava sai', async () => {
+    const lock = admin.begin(async (tx) => {
+      await tx`LOCK TABLE dinfo."EmailSequence" IN ACCESS EXCLUSIVE MODE`;
+      await Bun.sleep(20_000);
+    });
+    await Bun.sleep(500);
+
+    const results = await Promise.all(
+      Array.from({ length: 25 }, (_, i) => email.send({ ...base, subject: `espera ${i}` })),
+    );
+    await lock;
+
+    expect(results.filter((x) => x.success)).toHaveLength(15);
+    expect(results.filter((x) => !x.success && x.error === 'database operation timed out')).toHaveLength(10);
+  }, 60_000);
+
   test('trava longa: cada 15 s deixam mais um pool inteiro de envios para gravar depois', async () => {
     const wave = async (name: string): Promise<{ timedOut: number; noConnection: number }> => {
       const results = await Promise.all(
@@ -211,5 +227,5 @@ describePostgres('EmailSequence no Postgres', () => {
       expect(timedOut + noConnection).toBe(14);
     }
     expect(await count()).toBe(waves.reduce((sum, x) => sum + x.timedOut, 0));
-  }, 60_000);
+  }, 90_000);
 });

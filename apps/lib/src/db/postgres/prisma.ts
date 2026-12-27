@@ -3,10 +3,11 @@ import type { PrismaClient } from '../../generated/prisma-postgres/index.js';
 import { EmailConfigError, Messages } from '../../errors.js';
 import { dataProvider, type DataProvider } from '../dataProvider.js';
 
-// Os padrões do mssql, que valem hoje quando a DATABASE_URL não define outros.
+// Os padrões do mssql, que valem hoje quando a DATABASE_URL não define outros. No pg, connectionTimeoutMillis vale para
+// abrir conexão (15 s no mssql) e para esperar uma livre no pool (30 s no mssql): fica o maior, que preserva o envio.
 const POOL = {
   max: 10,
-  connectionTimeoutMillis: 15_000,
+  connectionTimeoutMillis: 30_000,
   query_timeout: 15_000,
 };
 

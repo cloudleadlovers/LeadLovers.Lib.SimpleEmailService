@@ -29,7 +29,7 @@ describe('conexão Postgres', () => {
     expect(getPostgresPrisma()).toBe(client);
     expect(fakePrisma.postgresClients).toBe(1);
     expect(fakePrisma.postgresConfigs).toEqual([
-      { connectionString: url, max: 10, connectionTimeoutMillis: 15_000, query_timeout: 15_000 },
+      { connectionString: url, max: 10, connectionTimeoutMillis: 30_000, query_timeout: 15_000 },
     ]);
     expect(fakePrisma.clients).toBe(0);
     expect(fakePrisma.adapterUrls).toEqual([]);
