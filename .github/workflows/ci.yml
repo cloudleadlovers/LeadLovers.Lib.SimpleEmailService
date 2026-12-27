@@ -13,8 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - name: Generate Prisma client (lib)
-        run: cd apps/lib && bunx prisma generate
+      - name: Generate Prisma clients (lib)
+        run: cd apps/lib && bun run prisma:generate
       - run: bun run typecheck
       - run: bun run test
 
