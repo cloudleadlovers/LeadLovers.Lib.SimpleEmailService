@@ -53,6 +53,20 @@ describe('PostgresEmailSequenceRepository', () => {
     expect(fakePrisma.queries[0]?.values).toEqual([7, 'a@b.com', 'ab', 'oi']);
   });
 
+  test.each([
+    ['no fim', 'ação \ud83d', 'ação \ufffd'],
+    ['no meio', 'a \ud83d... b', 'a \ufffd... b'],
+    ['metade baixa no começo', '\ude00 a', '\ufffd a'],
+    ['emoji separado só pelo nulo volta inteiro', '\ud83d\0\ude00', '\u{1F600}'],
+    ['emoji inteiro', '\u{1F600}', '\u{1F600}'],
+  ])('metade de emoji sai da lib já trocada: %s', async (_, sent, stored) => {
+    fakePrisma.rows = [{ EmailCodi: 1n, EmailDataCada: new Date() }];
+
+    await new PostgresEmailSequenceRepository().enqueue({ ...email, subject: sent, message: sent });
+
+    expect(fakePrisma.queries[0]?.values).toEqual([7, 'a@b.com', stored, stored]);
+  });
+
   test('sem linha no retorno, falha', async () => {
     await expect(new PostgresEmailSequenceRepository().enqueue(email)).rejects.toThrow(
       'insert returned no rows',

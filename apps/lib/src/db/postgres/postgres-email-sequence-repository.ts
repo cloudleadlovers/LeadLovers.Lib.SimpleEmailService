@@ -14,7 +14,7 @@ export class PostgresEmailSequenceRepository implements IEmailSequenceRepository
       Array<{ EmailCodi: bigint; EmailDataCada: Date }>
     >`
       INSERT INTO dinfo."EmailSequence" ("ProjCodi", "EmailPara", "EmailAssunto", "EmailMsg", "EmailDataCada", "EmailDataEnviar", "StatCodi", "EmailHtml", "EmailTentativas", "EmailPrioridade", "EmailTipoEnvi")
-      VALUES (${projectId}, ${to}, ${withoutNull(subject)}, ${withoutNull(message)}, (statement_timestamp() AT TIME ZONE 'America/Sao_Paulo'), (statement_timestamp() AT TIME ZONE 'America/Sao_Paulo'), 1, true, 0, -1, 1)
+      VALUES (${projectId}, ${to}, ${storable(subject)}, ${storable(message)}, (statement_timestamp() AT TIME ZONE 'America/Sao_Paulo'), (statement_timestamp() AT TIME ZONE 'America/Sao_Paulo'), 1, true, 0, -1, 1)
       RETURNING "EmailCodi", "EmailDataCada"
     `.catch((error: unknown) => {
       throw withPrismaCode(error);
@@ -27,7 +27,8 @@ export class PostgresEmailSequenceRepository implements IEmailSequenceRepository
   }
 }
 
-// O SQL Server grava o caractere nulo; o Postgres recusa a linha (22021).
-function withoutNull(text: string): string {
-  return text.replaceAll('\0', '');
+// O SQL Server grava o caractere nulo e a metade de emoji. O Postgres recusa o nulo (22021), e com a
+// metade o `pg` no Bun 1.3 erra o tamanho do parâmetro: a linha é recusada ou perde o fim do texto.
+function storable(text: string): string {
+  return text.replaceAll('\0', '').toWellFormed();
 }
