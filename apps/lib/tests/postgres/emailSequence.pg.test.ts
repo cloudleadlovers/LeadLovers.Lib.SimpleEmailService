@@ -185,4 +185,31 @@ describePostgres('EmailSequence no Postgres', () => {
     // O driver desiste sem cancelar o comando no servidor; o SQL Server cancelava.
     expect(await count()).toBe(1);
   }, 40_000);
+
+  test('trava longa: cada 15 s deixam mais um pool inteiro de envios para gravar depois', async () => {
+    const wave = async (name: string): Promise<{ timedOut: number; noConnection: number }> => {
+      const results = await Promise.all(
+        Array.from({ length: 14 }, (_, i) => email.send({ ...base, subject: `${name} ${i}` })),
+      );
+      const errors = results.map((x) => (x.success ? 'ok' : x.error));
+      const total = (error: string): number => errors.filter((x) => x === error).length;
+      return {
+        timedOut: total('database operation timed out'),
+        noConnection: total('database connection timed out while connecting'),
+      };
+    };
+
+    const waves = await admin.begin(async (tx) => {
+      await tx`LOCK TABLE dinfo."EmailSequence" IN ACCESS EXCLUSIVE MODE`;
+      return [await wave('a'), await wave('b')];
+    });
+    await Bun.sleep(1000);
+
+    // O pool de 10 limita cada período, e não a trava inteira.
+    for (const { timedOut, noConnection } of waves) {
+      expect(timedOut).toBeGreaterThanOrEqual(10);
+      expect(timedOut + noConnection).toBe(14);
+    }
+    expect(await count()).toBe(waves.reduce((sum, x) => sum + x.timedOut, 0));
+  }, 60_000);
 });
