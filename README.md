@@ -18,9 +18,11 @@ The full product spec lives in [`PRD.md`](./PRD.md). The decision behind the lib
 ├── apps/
 │   ├── lib/                            @leadlovers/simple-email-service (npm)
 │   │   ├── src/                          orchestrator, schemas, errors, db/cache/utils
-│   │   ├── prisma/schema.prisma          manually maintained map of EmailSequence
+│   │   ├── prisma/schema.prisma          manually maintained map of EmailSequence (SQL Server)
+│   │   ├── prisma/postgres/schema.prisma  same models, mapped to Postgres
 │   │   ├── tests/unit/                   78 unit tests
 │   │   ├── tests/integration/            gated on TEST_DATABASE_URL + TEST_REDIS_URL
+│   │   ├── tests/postgres/               gated on POSTGRES_TEST_URL + POSTGRES_TEST_ADMIN_URL
 │   │   └── package.json, tsconfig*.json, README.md, LICENSE
 │   └── gateway/                        @leadlovers/simple-email-gateway (Docker)
 │       ├── src/{index,server}.ts         Bun.serve + createFetch(deps)
@@ -43,7 +45,7 @@ The full product spec lives in [`PRD.md`](./PRD.md). The decision behind the lib
 
 ## The lib
 
-`@leadlovers/simple-email-service` exposes a single function. Consumers install it from npm alongside the four peer deps (`@prisma/client`, `@prisma/adapter-mssql`, `redis`, `zod`), configure two env vars (`DATABASE_URL`, `REDIS_URL`), and call `email.send`. The result is a discriminated union that never throws for per-call operational outcomes; only `EmailConfigError` throws, once at boot, when env config is missing.
+`@leadlovers/simple-email-service` exposes a single function. Consumers install it from npm alongside the four peer deps (`@prisma/client`, `@prisma/adapter-mssql`, `redis`, `zod`), configure two env vars (`DATABASE_URL`, `REDIS_URL`; on Postgres, see the [lib README](./apps/lib/README.md#environment)), and call `email.send`. The result is a discriminated union that never throws for per-call operational outcomes; only `EmailConfigError` throws, once at boot, when env config is missing.
 
 The interesting behavior lives in `apps/lib/src/send.ts`: Zod validation, implicit Redis-backed idempotency keyed on `sha256(projectId|to|subject)` with a 10-minute TTL, per-project rate limiting at 60 sends per minute, then a Prisma insert into `EmailSequence`. The full consumer-facing documentation lives at [`apps/lib/README.md`](./apps/lib/README.md); the design choices and error contract live in [`PRD.md`](./PRD.md).
 
@@ -67,6 +69,7 @@ Per-app:
 ```bash
 cd apps/lib && bun run build             # emits apps/lib/dist/ for npm publish
 cd apps/lib && bun run test:int          # integration tests, gated on env
+cd apps/lib && bun run test:postgres     # local Postgres only, gated on env
 cd apps/gateway && bun run dev           # bun --hot run src/index.ts
 cd apps/gateway && bun run start         # production mode
 ```
@@ -118,7 +121,7 @@ npm pkg set version=0.1.0          # the version you intend to publish
 npm publish --dry-run --access public
 ```
 
-The dry-run prints the full file list, total size, and resolved package name + version without touching npm. The current build ships 81 files at 3.2 MB packed, 9.5 MB unpacked; most of the unpacked weight is the generated Prisma client (wasm query compiler).
+The dry-run prints the full file list, total size, and resolved package name + version without touching npm. The current build ships 135 files at 6.3 MB packed, 18.7 MB unpacked; most of the unpacked weight is the two generated Prisma clients (wasm query compiler), one per database.
 
 After the dry-run, reset the version if you bumped it locally:
 
@@ -145,7 +148,7 @@ The gateway uses Azure Pipelines, not GitHub Actions, because it deploys to the 
 
 Before the first deployment:
 
-1. Create the Azure DevOps variable group `leadlovers-ses-production` containing `DATABASE_URL`, `REDIS_URL`, and `GATEWAY_API_KEY` (all marked secret).
+1. Create the Azure DevOps variable group `leadlovers-ses-production` containing `DATABASE_URL`, `REDIS_URL`, and `GATEWAY_API_KEY` (all marked secret). To run on Postgres, add `DATA_PROVIDER=postgres` (not secret, otherwise the pipeline does not see it) and `POSTGRES_URL` (secret).
 2. Create the `production-email-gateway` environment so deployment approvals and audit logs work.
 
 The pipeline writes `apps/gateway/devops/docker-compose.yml` to the host with image, container name, port mapping, and external network injected from variables, so production-only values never live in the repo.

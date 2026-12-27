@@ -11,7 +11,7 @@ Before installing, confirm your project meets all of the following. The package 
 | Runtime         | **Node.js ≥ 20** or **Bun ≥ 1.0**. Node 18 and below are not supported.             |
 | Module system   | **ESM only**. Your `package.json` must declare `"type": "module"`, or you must use dynamic `import()` from CommonJS. There is no `require()` entry point. |
 | TypeScript      | Optional but recommended. Any version that supports `moduleResolution: "node16"`, `"nodenext"`, or `"bundler"` works. |
-| Peer deps       | `@prisma/client@^7`, `@prisma/adapter-mssql@^7`, `redis@^5`, `zod@^4`.              |
+| Peer deps       | `@prisma/client@^7`, `@prisma/adapter-mssql@^7`, `redis@^5`, `zod@^4`. On Postgres, also `@prisma/adapter-pg@^7` (optional peer). |
 | Database access | Connection string issued by LeadLovers ops.                                         |
 | Redis           | A reachable Redis instance (any standard host: AWS ElastiCache, self-hosted, etc.). |
 
@@ -43,11 +43,14 @@ The package ships with a pre-generated Prisma Client tailored to the internal sc
 
 | Var            | Required | Description                                                            |
 | -------------- | -------- | ---------------------------------------------------------------------- |
-| `DATABASE_URL` | yes      | Connection string issued by LeadLovers ops.                            |
+| `DATABASE_URL` | yes, on SQL Server | Connection string issued by LeadLovers ops. Ignored with `DATA_PROVIDER=postgres`. |
 | `REDIS_URL`    | yes      | Redis URL used for idempotency cache and per-project rate-limit state. |
-| `DATA_PROVIDER`| no       | `sqlserver` (default). `postgres` (not implemented yet) or any other value fails at import. |
+| `DATA_PROVIDER`| no       | `sqlserver` (default) or `postgres`. Any other value fails at import. |
+| `POSTGRES_URL` | yes, on Postgres | `postgres://user:password@host:port/database?sslmode=no-verify`. Ignored without the flag. |
 
 A missing `DATABASE_URL` or `REDIS_URL` throws `EmailConfigError` on the first call to `email.send`.
+
+With `DATA_PROVIDER=postgres`, a missing or invalid `POSTGRES_URL` throws `EmailConfigError` at import, and so does a missing `@prisma/adapter-pg` (module not found). `sslmode=no-verify` encrypts without validating the certificate; `sslmode=require` validates it and needs the cluster CA in `sslrootcert`. Percent-encode special characters in the password.
 
 ## Quickstart
 
