@@ -92,10 +92,35 @@ describePostgres('EmailSequence no Postgres', () => {
     expect(await find(id)).toMatchObject({ EmailPara: to, EmailAssunto: subject, EmailMsg: message });
   });
 
-  test('caractere nulo sai e metade de emoji não derruba o envio', async () => {
-    const { id } = await repository().enqueue({ ...base, subject: 'a\0b', message: 'fim \ud83d' });
+  test('caractere nulo sai do assunto e do corpo', async () => {
+    const { id } = await repository().enqueue({ ...base, subject: 'a\0b', message: '\0ção\0' });
 
-    expect(await find(id)).toMatchObject({ EmailAssunto: 'ab', EmailMsg: 'fim \ufffd' });
+    expect(await find(id)).toMatchObject({ EmailAssunto: 'ab', EmailMsg: 'ção' });
+  });
+
+  // Rode também na imagem do gateway: o Bun 1.3 mede errado o tamanho de texto com metade de emoji.
+  test.each([
+    ['metade alta no fim', 'cortado ação \ud83d', 'cortado ação \ufffd'],
+    ['metade alta no meio', 'prévia ção \ud83d... leia mais', 'prévia ção \ufffd... leia mais'],
+    ['metade baixa no começo', '\ude00 olá', '\ufffd olá'],
+    ['várias metades', '\ud83d a \ud83d\ud83d b \ude00', '\ufffd a \ufffd\ufffd b \ufffd'],
+    ['só ASCII em volta', 'oi \ud83d tchau', 'oi \ufffd tchau'],
+    ['nulo entre as metades', 'x \ud83d\0\ude00 y', 'x \u{1F600} y'],
+    ['emoji inteiro fica igual', 'a \u{1F600} b', 'a \u{1F600} b'],
+  ])('metade de emoji no assunto e no corpo: %s', async (_, sent, stored) => {
+    const { id } = await repository().enqueue({ ...base, subject: sent, message: sent });
+
+    expect(await find(id)).toMatchObject({ EmailAssunto: stored, EmailMsg: stored });
+  });
+
+  test('email.send com metade de emoji responde sucesso e grava o corpo inteiro', async () => {
+    const result = await email.send({ ...base, subject: 'oi \ud83d', message: 'ção \ud83d... fim' });
+
+    expect(result).toMatchObject({ success: true, deduplicated: false });
+    expect(await find((result as { id: bigint }).id)).toMatchObject({
+      EmailAssunto: 'oi \ufffd',
+      EmailMsg: 'ção \ufffd... fim',
+    });
   });
 
   test('60 envios em paralelo pelo pooler', async () => {
